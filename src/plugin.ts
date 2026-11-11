@@ -107,7 +107,7 @@ export class FolderSyncPlugin {
         src: `${rootURI}content/preferences.xhtml`,
         id: PANE_ID,
         label: t('pane.label'),
-        image: `${rootURI}content/icons/foldersync.svg`,
+        image: `${rootURI}content/icons/foldersync-small.svg`,
         scripts: [`${rootURI}content/scripts/foldersync-prefs.js`],
         stylesheets: [`${rootURI}content/preferences.css`],
       });

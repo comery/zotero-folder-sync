@@ -6,8 +6,11 @@
   "homepage_url": "https://github.com/your-org/zotero-folder-sync",
   "author": "Folder Sync Contributors",
   "icons": {
+    "16": "content/icons/foldersync-small.svg",
+    "32": "content/icons/foldersync-small.svg",
     "48": "content/icons/foldersync.svg",
-    "96": "content/icons/foldersync.svg"
+    "96": "content/icons/foldersync.svg",
+    "128": "content/icons/foldersync.svg"
   },
   "applications": {
     "zotero": {

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="addon/content/icons/foldersync.svg" width="128" alt="Folder Sync logo">
+</p>
+
 # Zotero Folder Sync（目录同步）
 
 把本地存放文献 PDF 的**目录树**同步到 Zotero 文库：每个子文件夹对应一个 Zotero 分类，每个 PDF 自动生成条目并作为附件加入；支持元数据识别、重复跳过、修改版本处理、冲突审核、手动同步与周期性自动同步。
@@ -259,6 +263,16 @@ cp dist/zotero-folder-sync.xpi /tmp/fs-profile/extensions/zotero-folder-sync@car
 `user_pref("extensions.autoDisableScopes", 0);` 后重启，或在插件管理器中手动启用。
 
 ---
+
+## Logo / 品牌素材
+
+![Logo 预览](docs/images/logo-preview.png)
+
+- 主图标（512 矢量，带渐变与阴影）：[`addon/content/icons/foldersync.svg`](addon/content/icons/foldersync.svg)
+- 小尺寸优化图标（16–32px 使用，线条更清晰）：[`addon/content/icons/foldersync-small.svg`](addon/content/icons/foldersync-small.svg)
+- 位图导出：[`logo-512.png`](docs/images/logo-512.png)、[`logo-small-32.png`](docs/images/logo-small-32.png)、[`logo-preview.png`](docs/images/logo-preview.png)
+- 主色：`#7CB2FF` → `#3E72F4` → `#18318F`；同步符号 `#2B56D4`；文件夹 `#FFFFFF`
+- `manifest.json` 中 16/32px 使用小图标、48px 及以上使用主图标；设置面板侧栏也使用小图标以保证清晰。
 
 ## 许可
 

@@ -33,6 +33,7 @@ const REQUIRED_FILES = [
   'content/preferences.xhtml',
   'content/preferences.css',
   'content/icons/foldersync.svg',
+  'content/icons/foldersync-small.svg',
   'content/scripts/foldersync.js',
   'content/scripts/foldersync-prefs.js',
 ];
