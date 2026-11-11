@@ -12,7 +12,6 @@
 	<html:div id="fs-app" class="fs-app" hidden="true">
 		<html:header class="fs-hero">
 			<html:div class="fs-hero-text">
-				<html:h2 class="fs-title" data-i18n="pane.label"></html:h2>
 				<html:p class="fs-subtitle" data-i18n="ui.subtitle"></html:p>
 			</html:div>
 			<html:span class="fs-version" id="fs-version"></html:span>
@@ -73,9 +72,9 @@
 					<html:small class="fs-hint" data-i18n="ui.field.extensions.hint"></html:small>
 				</html:label>
 				<html:label class="fs-field">
-					<html:span class="fs-label" data-i18n="ui.field.ignoreNames"></html:span>
-					<html:input type="text" id="fs-input-ignore" class="fs-input" spellcheck="false"/>
-					<html:small class="fs-hint" data-i18n="ui.field.ignoreNames.hint"></html:small>
+					<html:span class="fs-label" data-i18n="ui.field.ignoreExtensions"></html:span>
+					<html:input type="text" id="fs-input-ignore" class="fs-input" spellcheck="false" placeholder="djvu, zip"/>
+					<html:small class="fs-hint" data-i18n="ui.field.ignoreExtensions.hint"></html:small>
 				</html:label>
 				<html:label class="fs-field">
 					<html:span class="fs-label" data-i18n="ui.field.maxDepth"></html:span>
@@ -107,7 +106,7 @@
 				</html:label>
 				<html:label class="fs-field" id="fs-field-rootname">
 					<html:span class="fs-label" data-i18n="ui.field.rootCollectionName"></html:span>
-					<html:input type="text" id="fs-input-rootname" class="fs-input"/>
+					<html:input type="text" id="fs-input-rootname" class="fs-input" spellcheck="false" placeholder="./"/>
 					<html:small class="fs-hint" data-i18n="ui.field.rootCollectionName.hint"></html:small>
 				</html:label>
 				<html:label class="fs-field" id="fs-field-collection" hidden="true">

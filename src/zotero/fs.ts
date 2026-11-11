@@ -8,7 +8,9 @@ const MAX_HASH_RETRIES = 1;
 
 export class ZoteroFs implements FsPort {
   async scan(options: ScanOptions): Promise<LocalFile[]> {
-    const ignore = new Set(options.ignoreNames.map((name) => name.toLowerCase()));
+    const ignoredExtensions = new Set(
+      options.ignoreExtensions.map((ext) => ext.toLowerCase().replace(/^\./, '')),
+    );
     const visitedDirs = new Set<string>();
     const files: LocalFile[] = [];
     let visited = 0;
@@ -30,7 +32,6 @@ export class ZoteroFs implements FsPort {
       for (const child of children) {
         const name = PathUtils.filename(child);
         if (!name || name.startsWith('.')) continue;
-        if (ignore.has(name.toLowerCase())) continue;
 
         let stat: { type: string; size?: number; lastModified?: number };
         try {
@@ -49,6 +50,7 @@ export class ZoteroFs implements FsPort {
         if (stat.type !== 'regular') continue;
 
         const ext = extnameOf(name);
+        if (ignoredExtensions.has(ext)) continue;
         if (options.extensions.length && !options.extensions.includes(ext)) continue;
 
         const relPath = normalizeRelPath(relDir ? `${relDir}/${name}` : name);

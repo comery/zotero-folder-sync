@@ -69,10 +69,25 @@ export function sanitizeCollectionName(raw: string, fallback = 'Untitled'): stri
   return name || fallback;
 }
 
-/** Build the collection path for a folder, given the configured root collection name. */
+/**
+ * Marker values for "put everything directly into the library root instead of a
+ * top-level collection". An empty value is also treated as the library root.
+ */
+export function isLibraryRootCollection(rootCollectionName: string | null | undefined): boolean {
+  const value = (rootCollectionName ?? '').trim();
+  return value === '' || value === '.' || value === './' || value === '/' || value === '\\';
+}
+
+/**
+ * Build the collection path for a folder, given the configured root collection name.
+ * When the root name is the library-root marker (`./`), the folder tree is mapped
+ * directly onto the library root and no top-level collection is created.
+ */
 export function buildMirrorPath(rootCollectionName: string, dirSegments: string[]): string[] {
-  const root = sanitizeCollectionName(rootCollectionName, 'Folder Sync');
-  return [root, ...dirSegments.map((segment) => sanitizeCollectionName(segment))];
+  const base = isLibraryRootCollection(rootCollectionName)
+    ? []
+    : [sanitizeCollectionName(rootCollectionName, 'Folder Sync')];
+  return [...base, ...dirSegments.map((segment) => sanitizeCollectionName(segment))];
 }
 
 /** Stable key for a collection path (case-insensitive, used for planning). */

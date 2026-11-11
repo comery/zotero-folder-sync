@@ -5,6 +5,7 @@
  * created node must use the XHTML namespace to render correctly inside the
  * Zotero preferences window.
  */
+import { isLibraryRootCollection } from '../core/paths';
 import { countLabelKeys } from '../core/report';
 import type { ConflictResolution, PendingConflict, RunReport } from '../core/types';
 import type { ViewState } from '../plugin';
@@ -134,7 +135,7 @@ class Dashboard {
     this.bindText('fs-input-rootdir', 'rootDir', (value) => value.trim());
     this.bindText('fs-input-rootname', 'rootCollectionName', (value) => value.trim());
     this.bindText('fs-input-extensions', 'extensions', (value) => splitList(value).map((item) => item.replace(/^\./, '').toLowerCase()));
-    this.bindText('fs-input-ignore', 'ignoreNames', (value) => splitList(value));
+    this.bindText('fs-input-ignore', 'ignoreExtensions', (value) => splitList(value));
     this.bindNumber('fs-input-depth', 'maxDepth', 1, 50);
     this.bindNumber('fs-input-interval', 'autoSyncIntervalMinutes', 5, 24 * 60);
     this.bindCheckbox('fs-check-recursive', 'recursive');
@@ -283,7 +284,9 @@ class Dashboard {
     this.setText(
       'fs-val-mode',
       view.settings.targetMode === 'mirror'
-        ? t('ui.mode.mirror')
+        ? isLibraryRootCollection(view.settings.rootCollectionName)
+          ? t('ui.mode.mirrorRoot')
+          : t('ui.mode.mirror')
         : `${t('ui.mode.single')} — ${this.collectionLabel(view, view.settings.targetCollectionKey)}`,
     );
     this.setText('fs-val-last', view.lastAttemptAt ? formatDate(view.lastAttemptAt) : t('ui.status.never'));
@@ -296,7 +299,7 @@ class Dashboard {
     this.setValue('fs-input-rootdir', view.settings.rootDir);
     this.setValue('fs-input-rootname', view.settings.rootCollectionName);
     this.setValue('fs-input-extensions', view.settings.extensions.join(', '));
-    this.setValue('fs-input-ignore', view.settings.ignoreNames.join(', '));
+    this.setValue('fs-input-ignore', view.settings.ignoreExtensions.join(', '));
     this.setValue('fs-input-depth', String(view.settings.maxDepth));
     this.setValue('fs-input-interval', String(view.settings.autoSyncIntervalMinutes));
     this.setChecked('fs-check-recursive', view.settings.recursive);

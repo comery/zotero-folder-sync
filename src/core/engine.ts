@@ -94,7 +94,7 @@ export class SyncEngine {
         recursive: settings.recursive,
         maxDepth: settings.maxDepth,
         extensions: settings.extensions,
-        ignoreNames: settings.ignoreNames,
+        ignoreExtensions: settings.ignoreExtensions,
         shouldCancel,
         onProgress: (visited) => {
           report.counts.scanned = visited;
@@ -441,7 +441,7 @@ export class SyncEngine {
   private async ensureCollectionsForActions(ctx: RunContext, actions: PlannedAction[]): Promise<void> {
     const paths = new Map<string, string[]>();
     for (const action of actions) {
-      if (!action.collectionPath) continue;
+      if (!action.collectionPath || action.collectionPath.length === 0) continue;
       if (
         action.kind === 'skipUpToDate' ||
         action.kind === 'skipIgnored' ||
@@ -476,6 +476,8 @@ export class SyncEngine {
 
   private collectionKeyFor(ctx: RunContext, path: string[] | undefined): string {
     if (!path) throw new Error('collection path missing');
+    // An empty path means "library root" (no collection membership).
+    if (path.length === 0) return '';
     const key = ctx.collectionKeys.get(collectionPathKey(path));
     if (!key) throw new Error(`collection not available: ${path.join(' / ')}`);
     return key;

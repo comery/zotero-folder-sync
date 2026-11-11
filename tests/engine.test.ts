@@ -253,6 +253,54 @@ describe('sync engine end-to-end', () => {
     expect(h.state.state.pendingConflicts).toHaveLength(0);
   });
 
+  it('maps the folder tree directly onto the library root when the top collection is "./"', async () => {
+    const h = createHarness({ rootCollectionName: './' });
+    h.fs.addFile('Books/Physics/paper.pdf', 'paper');
+    h.fs.addFile('root.pdf', 'root');
+
+    const report = await runSync(h);
+
+    expect(report.counts.created).toBe(2);
+    expect(report.counts.errors).toBe(0);
+    // No top-level "Imported" collection: only the real folder names exist.
+    expect(h.library.collectionNames()).toEqual(['Books', 'Physics']);
+    const rootEntry = h.state.state.entries['root.pdf'];
+    expect(rootEntry.collectionPath).toEqual([]);
+    expect(rootEntry.collectionKey).toBe('');
+    expect(h.library.items.get(rootEntry.itemKey)!.collections.size).toBe(0);
+    expect(h.state.state.entries['Books/Physics/paper.pdf'].collectionPath).toEqual([
+      'Books',
+      'Physics',
+    ]);
+  });
+
+  it('moves an item back to the library root when its file moves to the source root', async () => {
+    const h = createHarness({ rootCollectionName: './' });
+    h.fs.addFile('A/paper.pdf', 'move-to-root');
+    await runSync(h);
+    const itemKey = h.state.state.entries['A/paper.pdf'].itemKey;
+    h.fs.moveFile('A/paper.pdf', 'paper.pdf');
+
+    const report = await runSync(h);
+
+    expect(report.counts.moved).toBe(1);
+    expect(h.state.state.entries['paper.pdf'].collectionPath).toEqual([]);
+    expect(h.state.state.entries['A/paper.pdf']).toBeUndefined();
+    expect(h.library.items.get(itemKey)!.collections.size).toBe(0);
+  });
+
+  it('never imports configured ignored file types', async () => {
+    const h = createHarness({ extensions: ['pdf', 'zip'], ignoreExtensions: ['zip'] });
+    h.fs.addFile('a.pdf', 'a');
+    h.fs.addFile('b.zip', 'b');
+
+    const report = await runSync(h);
+
+    expect(report.counts.scanned).toBe(1);
+    expect(report.counts.created).toBe(1);
+    expect(h.state.state.entries['b.zip']).toBeUndefined();
+  });
+
   it('syncs all files into a single configured collection', async () => {
     const h = createHarness({ targetMode: 'single' });
     const collection = await h.library.ensureCollectionPath({ libraryID: 1, path: ['Research'] });

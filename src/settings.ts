@@ -7,13 +7,13 @@ export const DEFAULTS: Settings = {
   rootDir: '',
   libraryID: 0,
   targetMode: 'mirror',
-  rootCollectionName: 'Folder Sync',
+  rootCollectionName: './',
   targetCollectionKey: '',
   attachmentMode: 'copy',
   extensions: ['pdf'],
   recursive: true,
   maxDepth: 12,
-  ignoreNames: [],
+  ignoreExtensions: [],
   onDuplicate: 'skip',
   onModified: 'keepBoth',
   conflictPolicy: 'ask',
@@ -61,7 +61,7 @@ export function readSettings(): Settings {
     extensions: splitList(get('extensions', DEFAULTS.extensions.join(', '))),
     recursive: !!get('recursive', DEFAULTS.recursive),
     maxDepth: Number(get('maxDepth', DEFAULTS.maxDepth)) || DEFAULTS.maxDepth,
-    ignoreNames: splitList(get('ignoreNames', '')),
+    ignoreExtensions: splitList(get('ignoreExtensions', '')),
     onDuplicate: oneOf(
       get('onDuplicate', DEFAULTS.onDuplicate),
       ['skip', 'attach', 'createNew'] as const,
@@ -124,7 +124,9 @@ export async function saveSettings(patch: Partial<Settings>): Promise<Settings> 
     if (patch[key] !== undefined) set(key, next[key]);
   });
   if (patch.extensions !== undefined) set('extensions', next.extensions.join(', '));
-  if (patch.ignoreNames !== undefined) set('ignoreNames', next.ignoreNames.join(', '));
+  if (patch.ignoreExtensions !== undefined) {
+    set('ignoreExtensions', next.ignoreExtensions.join(', '));
+  }
   return next;
 }
 
@@ -166,9 +168,8 @@ export async function validateSettings(settings: Settings): Promise<Issue[]> {
   }
 
   if (settings.targetMode === 'mirror') {
-    if (!settings.rootCollectionName.trim()) {
-      issues.push({ code: 'validation.rootCollectionNameMissing' });
-    }
+    // Any value is valid, including the default "./" which maps directly onto the
+    // library root and therefore creates no top-level collection.
   } else if (!settings.targetCollectionKey) {
     issues.push({ code: 'validation.targetCollectionMissing' });
   } else if (settings.libraryID) {

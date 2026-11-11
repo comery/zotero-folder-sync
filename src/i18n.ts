@@ -51,8 +51,9 @@ const EN: Record<string, string> = {
   'ui.field.recursive': 'Include subfolders',
   'ui.field.extensions': 'File types',
   'ui.field.extensions.hint': 'Comma-separated extensions, for example: pdf, epub',
-  'ui.field.ignoreNames': 'Ignored names',
-  'ui.field.ignoreNames.hint': 'Comma-separated file or folder names to skip',
+  'ui.field.ignoreExtensions': 'Ignored file types',
+  'ui.field.ignoreExtensions.hint':
+    'Comma-separated extensions that are never imported, for example: djvu, zip',
   'ui.field.maxDepth': 'Maximum folder depth',
 
   // ---- target ---------------------------------------------------------
@@ -60,9 +61,11 @@ const EN: Record<string, string> = {
   'ui.field.library': 'Library',
   'ui.field.targetMode': 'Collection structure',
   'ui.mode.mirror': 'Mirror the folder tree',
+  'ui.mode.mirrorRoot': 'Mirror the folder tree (library root)',
   'ui.mode.single': 'Put everything in one collection',
   'ui.field.rootCollectionName': 'Top-level collection name',
-  'ui.field.rootCollectionName.hint': 'Created automatically inside the target library.',
+  'ui.field.rootCollectionName.hint':
+    'Use "./" (default) to place the folders directly in the library root. Any other value creates a top-level collection with that name.',
   'ui.field.targetCollection': 'Target collection',
   'ui.field.attachmentMode': 'Attachment type',
   'ui.attach.copy': 'Copy files into Zotero storage',
@@ -181,7 +184,6 @@ const EN: Record<string, string> = {
   'validation.libraryMissing': 'Choose a target library.',
   'validation.libraryNotFound': 'The selected library is not available.',
   'validation.libraryNotEditable': 'The selected library is read-only.',
-  'validation.rootCollectionNameMissing': 'Enter a name for the top-level collection.',
   'validation.targetCollectionMissing': 'Choose a target collection.',
   'validation.extensionsEmpty': 'Add at least one file extension.',
   'validation.interval': 'The automatic sync interval must be at least 5 minutes.',
@@ -332,8 +334,8 @@ const ZH: Record<string, string> = {
   'ui.field.recursive': '包含子文件夹',
   'ui.field.extensions': '文件类型',
   'ui.field.extensions.hint': '扩展名用逗号分隔，例如：pdf, epub',
-  'ui.field.ignoreNames': '忽略的名称',
-  'ui.field.ignoreNames.hint': '用逗号分隔要跳过的文件或文件夹名称',
+  'ui.field.ignoreExtensions': '忽略的文件类型',
+  'ui.field.ignoreExtensions.hint': '不导入这些扩展名，用逗号分隔，例如：djvu, zip',
   'ui.field.maxDepth': '最大目录深度',
 
   // ---- target ---------------------------------------------------------
@@ -341,9 +343,11 @@ const ZH: Record<string, string> = {
   'ui.field.library': '文库',
   'ui.field.targetMode': '分类结构',
   'ui.mode.mirror': '镜像本地目录树',
+  'ui.mode.mirrorRoot': '镜像本地目录树（文库根目录）',
   'ui.mode.single': '全部放入同一个分类',
   'ui.field.rootCollectionName': '顶级分类名称',
-  'ui.field.rootCollectionName.hint': '会在目标文库中自动创建。',
+  'ui.field.rootCollectionName.hint':
+    '填 “./”（默认）表示直接放在文库根目录；填其他名称会自动创建同名顶级分类。',
   'ui.field.targetCollection': '目标分类',
   'ui.field.attachmentMode': '附件方式',
   'ui.attach.copy': '复制文件到 Zotero 存储目录',
@@ -455,7 +459,6 @@ const ZH: Record<string, string> = {
   'validation.libraryMissing': '请选择目标文库。',
   'validation.libraryNotFound': '所选文库不可用。',
   'validation.libraryNotEditable': '所选文库是只读的。',
-  'validation.rootCollectionNameMissing': '请填写顶级分类名称。',
   'validation.targetCollectionMissing': '请选择目标分类。',
   'validation.extensionsEmpty': '请至少填写一种文件扩展名。',
   'validation.interval': '自动同步间隔不能少于 5 分钟。',

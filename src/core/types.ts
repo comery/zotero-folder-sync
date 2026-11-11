@@ -31,8 +31,8 @@ export interface Settings {
   extensions: string[];
   recursive: boolean;
   maxDepth: number;
-  /** Directory / file names to ignore, case-insensitive. */
-  ignoreNames: string[];
+  /** File types (extensions) that must never be imported, e.g. ['djvu', 'zip']. */
+  ignoreExtensions: string[];
   /** What to do when a file matches an item that already exists in the library. */
   onDuplicate: OnDuplicate;
   /** What to do when a previously synced file changed on disk. */

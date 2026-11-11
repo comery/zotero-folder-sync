@@ -3,13 +3,13 @@
 pref("extensions.zotero.folderSync.rootDir", "");
 pref("extensions.zotero.folderSync.libraryID", 0);
 pref("extensions.zotero.folderSync.targetMode", "mirror");
-pref("extensions.zotero.folderSync.rootCollectionName", "Folder Sync");
+pref("extensions.zotero.folderSync.rootCollectionName", "./");
 pref("extensions.zotero.folderSync.targetCollectionKey", "");
 pref("extensions.zotero.folderSync.attachmentMode", "copy");
 pref("extensions.zotero.folderSync.extensions", "pdf");
 pref("extensions.zotero.folderSync.recursive", true);
 pref("extensions.zotero.folderSync.maxDepth", 12);
-pref("extensions.zotero.folderSync.ignoreNames", "");
+pref("extensions.zotero.folderSync.ignoreExtensions", "");
 pref("extensions.zotero.folderSync.onDuplicate", "skip");
 pref("extensions.zotero.folderSync.onModified", "keepBoth");
 pref("extensions.zotero.folderSync.conflictPolicy", "ask");

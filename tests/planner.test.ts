@@ -32,7 +32,7 @@ async function planFor(
     recursive: h.settings.recursive,
     maxDepth: h.settings.maxDepth,
     extensions: h.settings.extensions,
-    ignoreNames: h.settings.ignoreNames,
+    ignoreExtensions: h.settings.ignoreExtensions,
   });
   const collections = await h.library.listCollections(1);
   return buildPlan({
@@ -71,7 +71,7 @@ describe('planner', () => {
       recursive: true,
       maxDepth: 12,
       extensions: ['pdf'],
-      ignoreNames: [],
+      ignoreExtensions: [],
     }))[0];
     const state = createEmptyState('/library', 1);
     state.entries['A/one.pdf'] = entry({
@@ -96,7 +96,7 @@ describe('planner', () => {
       recursive: true,
       maxDepth: 12,
       extensions: ['pdf'],
-      ignoreNames: [],
+      ignoreExtensions: [],
     }))[0];
     const state = createEmptyState('/library', 1);
     state.entries['A/one.pdf'] = entry({

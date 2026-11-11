@@ -11,12 +11,7 @@ import { findDuplicate } from './duplicate';
 import { normalizeTitle, parseFilename } from './filename';
 import type { ParsedFilename } from './filename';
 import { buildHashIndex, findEntryByHash } from './ledger';
-import {
-  basenameOf,
-  buildMirrorPath,
-  collectionPathKey,
-  splitDirSegments,
-} from './paths';
+import { buildMirrorPath, collectionPathKey, splitDirSegments } from './paths';
 import type { FsPort, LibraryPort } from './ports';
 import type {
   AutoResolvedConflict,
@@ -168,10 +163,7 @@ export function targetCollectionPathFor(
     }
     return collection.path;
   }
-  const rootName = settings.rootCollectionName?.trim()
-    ? settings.rootCollectionName
-    : basenameOf(settings.rootDir) || 'Folder Sync';
-  return buildMirrorPath(rootName, splitDirSegments(file.dirRelPath));
+  return buildMirrorPath(settings.rootCollectionName, splitDirSegments(file.dirRelPath));
 }
 
 export async function buildPlan(input: PlannerInput): Promise<SyncPlan> {

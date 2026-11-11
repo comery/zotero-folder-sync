@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { collectionPathKey, buildMirrorPath, normalizeRelPath, sanitizeCollectionName } from '../src/core/paths';
+import {
+  collectionPathKey,
+  buildMirrorPath,
+  isLibraryRootCollection,
+  normalizeRelPath,
+  sanitizeCollectionName,
+} from '../src/core/paths';
 
 describe('paths', () => {
   it('normalizes separators and redundant segments', () => {
@@ -17,7 +23,17 @@ describe('paths', () => {
 
   it('builds mirror paths from folder segments', () => {
     expect(buildMirrorPath('Imported', ['Books', 'Physics'])).toEqual(['Imported', 'Books', 'Physics']);
-    expect(buildMirrorPath('', [])).toEqual(['Folder Sync']);
+  });
+
+  it('maps directly onto the library root for "./" or an empty top collection', () => {
+    expect(isLibraryRootCollection('./')).toBe(true);
+    expect(isLibraryRootCollection('.')).toBe(true);
+    expect(isLibraryRootCollection('')).toBe(true);
+    expect(isLibraryRootCollection('  ')).toBe(true);
+    expect(isLibraryRootCollection('Folder Sync')).toBe(false);
+    expect(buildMirrorPath('./', ['Books', 'Physics'])).toEqual(['Books', 'Physics']);
+    expect(buildMirrorPath('', [])).toEqual([]);
+    expect(buildMirrorPath('./', [])).toEqual([]);
   });
 
   it('compares collection paths case-insensitively', () => {

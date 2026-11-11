@@ -43,7 +43,7 @@ export const DEFAULT_SETTINGS: Settings = {
   extensions: ['pdf'],
   recursive: true,
   maxDepth: 12,
-  ignoreNames: [],
+  ignoreExtensions: [],
   onDuplicate: 'skip',
   onModified: 'keepBoth',
   conflictPolicy: 'ask',
@@ -105,15 +105,17 @@ export class FakeFs {
 
   async scan(options: ScanOptions): Promise<LocalFile[]> {
     const results: LocalFile[] = [];
-    const ignore = new Set(options.ignoreNames.map((name) => name.toLowerCase()));
+    const ignoredExtensions = new Set(
+      options.ignoreExtensions.map((ext) => ext.toLowerCase().replace(/^\./, '')),
+    );
     for (const [relPath, data] of this.files) {
       const segments = relPath.split('/');
       if (!options.recursive && segments.length > 1) continue;
       if (options.maxDepth > 0 && segments.length - 1 > options.maxDepth) continue;
       if (segments.some((segment) => segment.startsWith('.'))) continue;
-      if (segments.some((segment) => ignore.has(segment.toLowerCase()))) continue;
       const name = basenameOf(relPath);
       const ext = extnameOf(name);
+      if (ignoredExtensions.has(ext)) continue;
       if (options.extensions.length && !options.extensions.includes(ext)) continue;
       results.push({
         relPath,

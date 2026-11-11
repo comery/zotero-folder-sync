@@ -209,7 +209,7 @@ sequenceDiagram
 
 ## 性能
 
-- 扫描：顺序 `IOUtils.stat`，每 25 个文件上报一次进度；默认最多 50 层、扩展名过滤。
+- 扫描：顺序 `IOUtils.stat`，每 25 个文件上报一次进度；默认最多 50 层、按扩展名包含/忽略过滤。
 - 哈希：账本命中（size+mtime）直接复用；首次全量同步为主要成本。
 - 查重：先从文件名 DOI 走 `Search`，未命中才按标题 `contains` + JS 精确过滤；附件哈希只在「候选条目」上计算。
 - 执行：逐条串行（Zotero DB/附件操作本身是串行的），每 25 条落盘；面板与进度窗口不阻塞。
@@ -224,6 +224,6 @@ sequenceDiagram
 
 ## 测试策略
 
-- 47 个 vitest 用例覆盖纯逻辑；`tests/fakes.ts` 模拟 Zotero 的条目/附件/分类与 DOI 查询。
+- 51 个 vitest 用例覆盖纯逻辑；`tests/fakes.ts` 模拟 Zotero 的条目/附件/分类与 DOI 查询。
 - 构建阶段额外校验：manifest 必需字段（含 `update_url`）、XHTML 可解析、bundle 为 classic script 且无 ESM 语法、xpi 根目录包含 `bootstrap.js`/`manifest.json`。
 - 真实 Zotero 冒烟测试：临时 profile + 临时数据目录，验证插件加载、菜单注入、自动同步、元数据识别、冲突检测、控制面板初始化（见 README）。

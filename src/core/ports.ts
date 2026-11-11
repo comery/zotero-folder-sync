@@ -20,7 +20,7 @@ export interface ScanOptions {
   recursive: boolean;
   maxDepth: number;
   extensions: string[];
-  ignoreNames: string[];
+  ignoreExtensions: string[];
   onProgress?: (visited: number) => void;
   shouldCancel?: () => boolean;
 }
