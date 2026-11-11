@@ -1,0 +1,25 @@
+{
+  "name": "zotero-folder-sync",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Zotero plugin that syncs a local PDF folder tree into Zotero collections",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:dev": "node build.mjs --dev",
+    "watch": "node build.mjs --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "validate": "node build.mjs --validate-only",
+    "check": "npm run typecheck && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@xmldom/xmldom": "^0.8.10",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "manifest_version": 2,
+  "name": "Folder Sync for Zotero",
+  "version": "{{VERSION}}",
+  "description": "Sync a local folder tree of PDFs into Zotero collections, with periodic automatic sync, duplicate skipping and conflict review.",
+  "homepage_url": "https://github.com/your-org/zotero-folder-sync",
+  "author": "Folder Sync Contributors",
+  "icons": {
+    "48": "content/icons/foldersync.svg",
+    "96": "content/icons/foldersync.svg"
+  },
+  "applications": {
+    "zotero": {
+      "id": "zotero-folder-sync@carpe.local",
+      "update_url": "https://example.com/zotero-folder-sync/update.json",
+      "strict_min_version": "6.999",
+      "strict_max_version": "10.*"
+    }
+  }
+}

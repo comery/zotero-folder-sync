@@ -1,0 +1,257 @@
+<!--
+	Folder Sync preferences pane.
+
+	The pane is loaded as a XUL fragment (default namespace = XUL), so HTML
+	elements must use the `html:` prefix. All strings are filled in by
+	content/scripts/foldersync-prefs.js from src/i18n.ts.
+-->
+<vbox id="foldersync-pane" class="main-section"
+	xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+	xmlns:html="http://www.w3.org/1999/xhtml">
+
+	<html:div id="fs-app" class="fs-app" hidden="true">
+		<html:header class="fs-hero">
+			<html:div class="fs-hero-text">
+				<html:h2 class="fs-title" data-i18n="pane.label"></html:h2>
+				<html:p class="fs-subtitle" data-i18n="ui.subtitle"></html:p>
+			</html:div>
+			<html:span class="fs-version" id="fs-version"></html:span>
+		</html:header>
+
+		<html:div id="fs-issues" class="fs-issues" hidden="true"></html:div>
+
+		<!-- ============================== STATUS ============================== -->
+		<html:section class="fs-card">
+			<html:div class="fs-card-head">
+				<html:h3 data-i18n="ui.section.status"></html:h3>
+				<html:span id="fs-status-badge" class="fs-badge fs-badge-idle"></html:span>
+			</html:div>
+
+			<html:div class="fs-kv-grid">
+				<html:div class="fs-kv"><html:span class="fs-k" data-i18n="ui.status.rootDir"></html:span><html:span class="fs-v fs-mono" id="fs-val-rootdir"></html:span></html:div>
+				<html:div class="fs-kv"><html:span class="fs-k" data-i18n="ui.status.library"></html:span><html:span class="fs-v" id="fs-val-library"></html:span></html:div>
+				<html:div class="fs-kv"><html:span class="fs-k" data-i18n="ui.status.mode"></html:span><html:span class="fs-v" id="fs-val-mode"></html:span></html:div>
+				<html:div class="fs-kv"><html:span class="fs-k" data-i18n="ui.status.metadata"></html:span><html:span class="fs-v" id="fs-val-metadata"></html:span></html:div>
+				<html:div class="fs-kv"><html:span class="fs-k" data-i18n="ui.status.lastSync"></html:span><html:span class="fs-v" id="fs-val-last"></html:span></html:div>
+				<html:div class="fs-kv"><html:span class="fs-k" data-i18n="ui.status.nextSync"></html:span><html:span class="fs-v" id="fs-val-next"></html:span></html:div>
+				<html:div class="fs-kv"><html:span class="fs-k" data-i18n="ui.status.trackedFiles"></html:span><html:span class="fs-v" id="fs-val-tracked"></html:span></html:div>
+				<html:div class="fs-kv"><html:span class="fs-k" data-i18n="ui.status.pendingConflicts"></html:span><html:span class="fs-v" id="fs-val-conflicts"></html:span></html:div>
+			</html:div>
+
+			<html:div class="fs-actions">
+				<html:button id="fs-btn-sync" class="fs-btn fs-btn-primary" data-i18n="ui.button.syncNow"></html:button>
+				<html:button id="fs-btn-preview" class="fs-btn" data-i18n="ui.button.preview"></html:button>
+				<html:button id="fs-btn-cancel" class="fs-btn fs-btn-danger" data-i18n="ui.button.cancel" hidden="true"></html:button>
+				<html:span id="fs-inline-msg" class="fs-inline-msg" hidden="true"></html:span>
+			</html:div>
+
+			<html:div id="fs-progress" class="fs-progress" hidden="true">
+				<html:div class="fs-progress-track">
+					<html:div id="fs-progress-fill" class="fs-progress-fill"></html:div>
+				</html:div>
+				<html:div id="fs-progress-text" class="fs-progress-text"></html:div>
+			</html:div>
+		</html:section>
+
+		<!-- ============================== SOURCE ============================== -->
+		<html:section class="fs-card">
+			<html:div class="fs-card-head">
+				<html:h3 data-i18n="ui.section.source"></html:h3>
+			</html:div>
+			<html:div class="fs-form-grid">
+				<html:label class="fs-field fs-field-wide">
+					<html:span class="fs-label" data-i18n="ui.field.rootDir"></html:span>
+					<html:div class="fs-input-row">
+						<html:input type="text" id="fs-input-rootdir" class="fs-input fs-mono" spellcheck="false"/>
+						<html:button id="fs-btn-choose" class="fs-btn fs-btn-small" data-i18n="ui.button.chooseFolder"></html:button>
+					</html:div>
+					<html:small class="fs-hint" data-i18n="ui.field.rootDir.hint"></html:small>
+				</html:label>
+				<html:label class="fs-field">
+					<html:span class="fs-label" data-i18n="ui.field.extensions"></html:span>
+					<html:input type="text" id="fs-input-extensions" class="fs-input" spellcheck="false"/>
+					<html:small class="fs-hint" data-i18n="ui.field.extensions.hint"></html:small>
+				</html:label>
+				<html:label class="fs-field">
+					<html:span class="fs-label" data-i18n="ui.field.ignoreNames"></html:span>
+					<html:input type="text" id="fs-input-ignore" class="fs-input" spellcheck="false"/>
+					<html:small class="fs-hint" data-i18n="ui.field.ignoreNames.hint"></html:small>
+				</html:label>
+				<html:label class="fs-field">
+					<html:span class="fs-label" data-i18n="ui.field.maxDepth"></html:span>
+					<html:input type="number" id="fs-input-depth" class="fs-input fs-input-narrow" min="1" max="50" step="1"/>
+				</html:label>
+				<html:label class="fs-check">
+					<html:input type="checkbox" id="fs-check-recursive"/>
+					<html:span data-i18n="ui.field.recursive"></html:span>
+				</html:label>
+			</html:div>
+		</html:section>
+
+		<!-- ============================== TARGET ============================== -->
+		<html:section class="fs-card">
+			<html:div class="fs-card-head">
+				<html:h3 data-i18n="ui.section.target"></html:h3>
+			</html:div>
+			<html:div class="fs-form-grid">
+				<html:label class="fs-field">
+					<html:span class="fs-label" data-i18n="ui.field.library"></html:span>
+					<html:select id="fs-select-library" class="fs-select"></html:select>
+				</html:label>
+				<html:label class="fs-field">
+					<html:span class="fs-label" data-i18n="ui.field.targetMode"></html:span>
+					<html:select id="fs-select-mode" class="fs-select">
+						<html:option value="mirror" data-i18n="ui.mode.mirror"></html:option>
+						<html:option value="single" data-i18n="ui.mode.single"></html:option>
+					</html:select>
+				</html:label>
+				<html:label class="fs-field" id="fs-field-rootname">
+					<html:span class="fs-label" data-i18n="ui.field.rootCollectionName"></html:span>
+					<html:input type="text" id="fs-input-rootname" class="fs-input"/>
+					<html:small class="fs-hint" data-i18n="ui.field.rootCollectionName.hint"></html:small>
+				</html:label>
+				<html:label class="fs-field" id="fs-field-collection" hidden="true">
+					<html:span class="fs-label" data-i18n="ui.field.targetCollection"></html:span>
+					<html:select id="fs-select-collection" class="fs-select"></html:select>
+				</html:label>
+				<html:label class="fs-field">
+					<html:span class="fs-label" data-i18n="ui.field.attachmentMode"></html:span>
+					<html:select id="fs-select-attachment" class="fs-select">
+						<html:option value="copy" data-i18n="ui.attach.copy"></html:option>
+						<html:option value="link" data-i18n="ui.attach.link"></html:option>
+					</html:select>
+					<html:small class="fs-hint" data-i18n="ui.attach.hint"></html:small>
+				</html:label>
+			</html:div>
+		</html:section>
+
+		<!-- ============================== BEHAVIOUR ============================== -->
+		<html:section class="fs-card">
+			<html:div class="fs-card-head">
+				<html:h3 data-i18n="ui.section.behavior"></html:h3>
+			</html:div>
+			<html:div class="fs-form-grid">
+				<html:label class="fs-field">
+					<html:span class="fs-label" data-i18n="ui.field.onDuplicate"></html:span>
+					<html:select id="fs-select-onduplicate" class="fs-select">
+						<html:option value="skip" data-i18n="ui.dup.skip"></html:option>
+						<html:option value="attach" data-i18n="ui.dup.attach"></html:option>
+						<html:option value="createNew" data-i18n="ui.dup.createNew"></html:option>
+					</html:select>
+					<html:small class="fs-hint" data-i18n="ui.field.onDuplicate.hint"></html:small>
+				</html:label>
+				<html:label class="fs-field">
+					<html:span class="fs-label" data-i18n="ui.field.onModified"></html:span>
+					<html:select id="fs-select-onmodified" class="fs-select">
+						<html:option value="keepBoth" data-i18n="ui.mod.keepBoth"></html:option>
+						<html:option value="replace" data-i18n="ui.mod.replace"></html:option>
+						<html:option value="skip" data-i18n="ui.mod.skip"></html:option>
+						<html:option value="ask" data-i18n="ui.mod.ask"></html:option>
+					</html:select>
+					<html:small class="fs-hint" data-i18n="ui.field.onModified.hint"></html:small>
+				</html:label>
+				<html:label class="fs-field">
+					<html:span class="fs-label" data-i18n="ui.field.conflictPolicy"></html:span>
+					<html:select id="fs-select-conflictpolicy" class="fs-select">
+						<html:option value="ask" data-i18n="ui.conflict.ask"></html:option>
+						<html:option value="auto" data-i18n="ui.conflict.auto"></html:option>
+					</html:select>
+					<html:small class="fs-hint" data-i18n="ui.field.conflictPolicy.hint"></html:small>
+				</html:label>
+				<html:div class="fs-field">
+					<html:label class="fs-check">
+						<html:input type="checkbox" id="fs-check-fetch"/>
+						<html:span data-i18n="ui.field.fetchMetadata"></html:span>
+					</html:label>
+					<html:small class="fs-hint" data-i18n="ui.field.fetchMetadata.hint"></html:small>
+				</html:div>
+				<html:div class="fs-field">
+					<html:label class="fs-check">
+						<html:input type="checkbox" id="fs-check-verify"/>
+						<html:span data-i18n="ui.field.verifyLibraryItems"></html:span>
+					</html:label>
+					<html:small class="fs-hint" data-i18n="ui.field.verifyLibraryItems.hint"></html:small>
+				</html:div>
+				<html:div class="fs-field">
+					<html:label class="fs-check">
+						<html:input type="checkbox" id="fs-check-dryrun"/>
+						<html:span data-i18n="ui.field.dryRun"></html:span>
+					</html:label>
+					<html:small class="fs-hint" data-i18n="ui.field.dryRun.hint"></html:small>
+				</html:div>
+			</html:div>
+		</html:section>
+
+		<!-- ============================== AUTOMATIC SYNC ============================== -->
+		<html:section class="fs-card">
+			<html:div class="fs-card-head">
+				<html:h3 data-i18n="ui.section.autosync"></html:h3>
+			</html:div>
+			<html:div class="fs-form-grid">
+				<html:label class="fs-check">
+					<html:input type="checkbox" id="fs-check-autosync"/>
+					<html:span data-i18n="ui.field.autoSyncEnabled"></html:span>
+				</html:label>
+				<html:label class="fs-check">
+					<html:input type="checkbox" id="fs-check-autostartup"/>
+					<html:span data-i18n="ui.field.autoSyncOnStartup"></html:span>
+				</html:label>
+				<html:label class="fs-field">
+					<html:span class="fs-label" data-i18n="ui.field.autoSyncInterval"></html:span>
+					<html:input type="number" id="fs-input-interval" class="fs-input fs-input-narrow" min="5" max="1440" step="5"/>
+				</html:label>
+			</html:div>
+			<html:p class="fs-hint" data-i18n="ui.autosync.hint"></html:p>
+		</html:section>
+
+		<!-- ============================== REPORT ============================== -->
+		<html:section class="fs-card">
+			<html:div class="fs-card-head">
+				<html:h3 data-i18n="ui.section.report"></html:h3>
+				<html:div class="fs-head-actions">
+					<html:button id="fs-btn-export" class="fs-btn fs-btn-small" data-i18n="ui.button.exportReport"></html:button>
+				</html:div>
+			</html:div>
+			<html:div id="fs-report-empty" class="fs-muted" data-i18n="ui.report.empty"></html:div>
+			<html:div id="fs-report-body" hidden="true">
+				<html:div id="fs-report-chips" class="fs-chips"></html:div>
+				<html:div id="fs-report-meta" class="fs-report-meta"></html:div>
+				<html:div id="fs-report-actions" class="fs-table-wrap"></html:div>
+				<html:div class="fs-row">
+					<html:button id="fs-btn-toggle-actions" class="fs-link-btn" data-i18n="ui.button.showAllActions" hidden="true"></html:button>
+				</html:div>
+				<html:div id="fs-report-warnings" class="fs-list" hidden="true"></html:div>
+				<html:div id="fs-report-errors" class="fs-list" hidden="true"></html:div>
+			</html:div>
+		</html:section>
+
+		<!-- ============================== CONFLICTS ============================== -->
+		<html:section class="fs-card">
+			<html:div class="fs-card-head">
+				<html:h3 data-i18n="ui.section.conflicts"></html:h3>
+				<html:span id="fs-conflict-badge" class="fs-badge fs-badge-warn">0</html:span>
+			</html:div>
+			<html:p id="fs-conflicts-intro" class="fs-muted" data-i18n="ui.conflicts.intro" hidden="true"></html:p>
+			<html:div id="fs-conflicts-list" class="fs-conflicts"></html:div>
+			<html:div class="fs-actions">
+				<html:button id="fs-btn-apply" class="fs-btn fs-btn-primary" data-i18n="ui.button.applyResolutions" hidden="true"></html:button>
+			</html:div>
+		</html:section>
+
+		<!-- ============================== MAINTENANCE ============================== -->
+		<html:section class="fs-card">
+			<html:div class="fs-card-head">
+				<html:h3 data-i18n="ui.section.maintenance"></html:h3>
+			</html:div>
+			<html:div class="fs-kv-grid">
+				<html:div class="fs-kv"><html:span class="fs-k" data-i18n="ui.label.dataDir"></html:span><html:span class="fs-v fs-mono" id="fs-data-dir"></html:span></html:div>
+				<html:div class="fs-kv"><html:span class="fs-k" data-i18n="ui.label.ledgerCount"></html:span><html:span class="fs-v" id="fs-ledger-count"></html:span></html:div>
+				<html:div class="fs-kv"><html:span class="fs-k" data-i18n="ui.label.autoSyncState"></html:span><html:span class="fs-v" id="fs-autosync-state"></html:span></html:div>
+			</html:div>
+			<html:div class="fs-actions">
+				<html:button id="fs-btn-open-data" class="fs-btn fs-btn-small" data-i18n="ui.button.openDataDir"></html:button>
+				<html:button id="fs-btn-reset" class="fs-btn fs-btn-small fs-btn-danger" data-i18n="ui.button.resetLedger"></html:button>
+			</html:div>
+		</html:section>
+	</html:div>
+</vbox>

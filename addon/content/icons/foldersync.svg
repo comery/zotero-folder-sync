@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+	<!-- Folder -->
+	<path d="M5 13.5A4.5 4.5 0 0 1 9.5 9h9.4a4.5 4.5 0 0 1 3.6 1.8L25 14h13.5A4.5 4.5 0 0 1 43 18.5v16A4.5 4.5 0 0 1 38.5 39h-29A4.5 4.5 0 0 1 5 34.5z" fill="#0a84ff"/>
+	<path d="M5 20h38v14.5A4.5 4.5 0 0 1 38.5 39h-29A4.5 4.5 0 0 1 5 34.5z" fill="#0069d9" opacity="0.55"/>
+	<!-- Sync arrows -->
+	<path d="M18.2 24.3a6.3 6.3 0 0 1 10.7-2.9" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+	<path d="M29.6 18.1v4.1h-4.1" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+	<path d="M29.8 31.7a6.3 6.3 0 0 1-10.7 2.9" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+	<path d="M18.4 37.9v-4.1h4.1" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

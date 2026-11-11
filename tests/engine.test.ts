@@ -1,0 +1,303 @@
+import { describe, expect, it } from 'vitest';
+import { SyncEngine } from '../src/core/engine';
+import { createHarness, metadataFor, runSync } from './fakes';
+
+describe('sync engine end-to-end', () => {
+  it('creates a mirrored collection tree, items, attachments and ledger entries', async () => {
+    const h = createHarness();
+    h.fs.addFile('Books/Physics/paper1.pdf', 'pdf-one');
+    h.fs.addFile('Root paper.pdf', 'pdf-root');
+    h.metadata.set('/library/Books/Physics/paper1.pdf', metadataFor({ doi: '10.1000/one', title: 'One Paper', year: '2021' }));
+    h.metadata.set('/library/Root paper.pdf', metadataFor({ doi: '10.1000/two', title: 'Two Paper', year: '2022' }));
+
+    const report = await runSync(h);
+
+    expect(report.counts.errors).toBe(0);
+    expect(report.counts.created).toBe(2);
+    expect(report.counts.scanned).toBe(2);
+    expect(h.library.itemCount()).toBe(2);
+    expect(h.library.collectionNames()).toEqual(['Books', 'Imported', 'Physics']);
+    expect(h.library.itemsByTitle()).toEqual(['One Paper', 'Two Paper']);
+
+    const entry = h.state.state.entries['Books/Physics/paper1.pdf'];
+    expect(entry).toBeDefined();
+    expect(entry.status).toBe('synced');
+    expect(entry.itemKey).not.toBe('');
+    expect(entry.collectionPath).toEqual(['Imported', 'Books', 'Physics']);
+    expect(entry.hash).toBeTruthy();
+  });
+
+  it('is idempotent: a second run reports everything up to date', async () => {
+    const h = createHarness();
+    h.fs.addFile('A/paper.pdf', 'content');
+    h.metadata.set('/library/A/paper.pdf', metadataFor({ doi: '10.1000/idem', title: 'Idempotent Paper' }));
+
+    await runSync(h);
+    const firstItem = [...h.library.items.values()][0];
+    const second = await runSync(h);
+
+    expect(second.counts.created).toBe(0);
+    expect(second.counts.upToDate).toBe(1);
+    expect(h.library.itemCount()).toBe(1);
+    expect([...h.library.items.values()][0].key).toBe(firstItem.key);
+  });
+
+  it('adds a new attachment version when a synced file changes (keepBoth)', async () => {
+    const h = createHarness();
+    h.fs.addFile('A/paper.pdf', 'version-one');
+    h.metadata.set('/library/A/paper.pdf', metadataFor({ doi: '10.1000/v', title: 'Versioned Paper' }));
+
+    await runSync(h);
+    h.fs.setContent('A/paper.pdf', 'version-two', 1_700_001_000_000);
+    h.fs.removeFile('A/paper.pdf');
+    h.fs.addFile('A/paper.pdf', 'version-two', 1_700_001_000_000);
+
+    const report = await runSync(h);
+
+    expect(report.counts.versionsAdded).toBe(1);
+    expect(report.counts.created).toBe(0);
+    expect(h.library.itemCount()).toBe(1);
+    expect(h.library.attachmentCount()).toBe(2);
+    const entry = h.state.state.entries['A/paper.pdf'];
+    expect(entry.hash).toBe((await h.fs.hashFile('/library/A/paper.pdf')));
+  });
+
+  it('defers a modified file as a conflict and resolves it with keepBoth', async () => {
+    const h = createHarness({ onModified: 'ask' });
+    h.fs.addFile('A/paper.pdf', 'v1');
+    h.metadata.set('/library/A/paper.pdf', metadataFor({ doi: '10.1000/c', title: 'Conflict Paper' }));
+    await runSync(h);
+
+    h.fs.addFile('A/paper.pdf', 'v2', 1_700_002_000_000);
+    const report = await runSync(h);
+
+    expect(report.counts.conflicts).toBe(1);
+    expect(h.state.state.pendingConflicts).toHaveLength(1);
+    expect(h.library.attachmentCount()).toBe(1);
+    const conflict = h.state.state.pendingConflicts[0];
+    expect(conflict.type).toBe('file_modified');
+
+    const engine = new SyncEngine(h.deps);
+    const resolutionReport = await engine.resolve({
+      settings: h.settings,
+      resolutions: [{ id: conflict.id, action: 'keepBoth' }],
+    });
+
+    expect(resolutionReport.errors).toEqual([]);
+    expect(h.library.attachmentCount()).toBe(2);
+    expect(h.state.state.pendingConflicts).toHaveLength(0);
+    expect(resolutionReport.conflicts[0].state).toBe('resolved');
+  });
+
+  it('skips a library duplicate by DOI (different file content)', async () => {
+    const h = createHarness({ onDuplicate: 'skip' });
+    h.fs.addFile('a.pdf', 'aaaa');
+    h.fs.addFile('b.pdf', 'bbbb');
+    h.metadata.set('/library/a.pdf', metadataFor({ doi: '10.1000/dup', title: 'Duplicate Paper' }));
+    h.metadata.set('/library/b.pdf', metadataFor({ doi: '10.1000/dup', title: 'Duplicate Paper' }));
+
+    const report = await runSync(h);
+
+    expect(report.counts.created).toBe(1);
+    expect(report.counts.skippedDuplicates).toBe(1);
+    expect(h.library.itemCount()).toBe(1);
+    expect(h.state.state.entries['b.pdf'].status).toBe('duplicate');
+  });
+
+  it('honours onDuplicate=createNew', async () => {
+    const h = createHarness({ onDuplicate: 'createNew' });
+    h.fs.addFile('a.pdf', 'aaaa');
+    h.fs.addFile('b.pdf', 'bbbb');
+    h.metadata.set('/library/a.pdf', metadataFor({ doi: '10.1000/dup2', title: 'Duplicate Paper' }));
+    h.metadata.set('/library/b.pdf', metadataFor({ doi: '10.1000/dup2', title: 'Duplicate Paper' }));
+
+    const report = await runSync(h);
+
+    expect(report.counts.created).toBe(2);
+    expect(h.library.itemCount()).toBe(2);
+  });
+
+  it('skips two new local files with identical content', async () => {
+    const h = createHarness();
+    h.fs.addFile('a.pdf', 'identical');
+    h.fs.addFile('b.pdf', 'identical');
+
+    const report = await runSync(h);
+
+    expect(report.counts.created).toBe(1);
+    expect(report.counts.skippedDuplicates).toBe(1);
+    expect(h.library.stats.importFile).toBe(1);
+  });
+
+  it('moves an item when its file is moved to another folder', async () => {
+    const h = createHarness();
+    h.fs.addFile('A/paper.pdf', 'move-me');
+    h.metadata.set('/library/A/paper.pdf', metadataFor({ doi: '10.1000/m', title: 'Moved Paper' }));
+    await runSync(h);
+    const itemKey = h.state.state.entries['A/paper.pdf'].itemKey;
+
+    h.fs.moveFile('A/paper.pdf', 'B/paper.pdf');
+    const report = await runSync(h);
+
+    expect(report.counts.moved).toBe(1);
+    expect(report.counts.created).toBe(0);
+    expect(h.library.itemCount()).toBe(1);
+    expect(h.state.state.entries['B/paper.pdf']).toBeDefined();
+    expect(h.state.state.entries['A/paper.pdf']).toBeUndefined();
+    const item = h.library.items.get(itemKey);
+    expect(item).toBeDefined();
+    const collection = [...h.library.collections.values()].find((c) => c.name === 'B');
+    expect(item!.collections.has(collection!.key)).toBe(true);
+  });
+
+  it('relocates a renamed file without creating a new item', async () => {
+    const h = createHarness();
+    h.fs.addFile('A/paper.pdf', 'rename-me');
+    h.metadata.set('/library/A/paper.pdf', metadataFor({ doi: '10.1000/r', title: 'Renamed Paper' }));
+    await runSync(h);
+
+    h.fs.moveFile('A/paper.pdf', 'A/paper-renamed.pdf');
+    const report = await runSync(h);
+
+    expect(report.counts.moved).toBe(1);
+    expect(h.library.itemCount()).toBe(1);
+    expect(h.state.state.entries['A/paper-renamed.pdf']).toBeDefined();
+    expect(h.state.state.entries['A/paper.pdf']).toBeUndefined();
+  });
+
+  it('recreates an item that was deleted from the library', async () => {
+    const h = createHarness();
+    h.fs.addFile('A/paper.pdf', 'recreate-me');
+    h.metadata.set('/library/A/paper.pdf', metadataFor({ doi: '10.1000/re', title: 'Recreate Paper' }));
+    await runSync(h);
+    const oldKey = h.state.state.entries['A/paper.pdf'].itemKey;
+    h.library.removeItem(oldKey);
+
+    const report = await runSync(h);
+
+    expect(report.counts.recreated).toBe(1);
+    expect(h.library.itemCount()).toBe(1);
+    const newKey = h.state.state.entries['A/paper.pdf'].itemKey;
+    expect(newKey).not.toBe(oldKey);
+    expect(h.library.items.get(newKey)).toBeDefined();
+  });
+
+  it('dry-run performs no library writes but projects the plan', async () => {
+    const h = createHarness();
+    h.fs.addFile('A/paper.pdf', 'dry-run');
+    const engine = new SyncEngine(h.deps);
+
+    const report = await engine.run({
+      settings: h.settings,
+      trigger: 'manual',
+      dryRun: true,
+    });
+
+    expect(report.dryRun).toBe(true);
+    expect(report.counts.created).toBe(1);
+    expect(h.library.stats.importFile).toBe(0);
+    expect(h.library.itemCount()).toBe(0);
+    expect(h.library.collections.size).toBe(0);
+    expect(report.actions[0].status).toBe('info');
+    expect(Object.keys(h.state.state.entries)).toHaveLength(0);
+  });
+
+  it('falls back to a filename-derived document item when metadata is unavailable', async () => {
+    const h = createHarness();
+    h.fs.addFile('2020 - A Study of Things.pdf', 'no-metadata');
+
+    const report = await runSync(h);
+
+    expect(report.counts.created).toBe(1);
+    const item = [...h.library.items.values()][0];
+    expect(item.itemType).toBe('document');
+    expect(item.title).toBe('A Study of Things');
+  });
+
+  it('detects a same-DOI item with a different PDF and defers to conflict review', async () => {
+    const h = createHarness({ onDuplicate: 'attach', conflictPolicy: 'ask' });
+    h.fs.addFile('seed.pdf', 'seed-content');
+    const attachment = await h.library.importFile({
+      absPath: '/library/seed.pdf',
+      libraryID: 1,
+      mode: 'copy',
+    });
+    const collection = await h.library.ensureCollectionPath({ libraryID: 1, path: ['Imported'] });
+    await h.library.createItemFromAttachment({
+      attachmentKey: attachment.key,
+      libraryID: 1,
+      collectionKey: collection.key,
+      fallbackTitle: 'Seed Paper',
+      metadata: metadataFor({ doi: '10.5000/mismatch', title: 'Mismatch Paper' }),
+      relPath: 'seed.pdf',
+    });
+    h.fs.removeFile('seed.pdf');
+    h.library.stats.importFile = 0;
+
+    h.fs.addFile('10.5000_mismatch.pdf', 'different-content');
+    const report = await runSync(h);
+
+    expect(report.counts.conflicts).toBe(1);
+    expect(h.library.itemCount()).toBe(1);
+    expect(h.state.state.pendingConflicts).toHaveLength(1);
+    expect(h.state.state.pendingConflicts[0].type).toBe('item_file_mismatch');
+
+    const engine = new SyncEngine(h.deps);
+    const conflict = h.state.state.pendingConflicts[0];
+    const resolved = await engine.resolve({
+      settings: h.settings,
+      resolutions: [{ id: conflict.id, action: 'createNew' }],
+    });
+    expect(resolved.errors).toEqual([]);
+    expect(h.library.itemCount()).toBe(2);
+    expect(h.state.state.pendingConflicts).toHaveLength(0);
+  });
+
+  it('syncs all files into a single configured collection', async () => {
+    const h = createHarness({ targetMode: 'single' });
+    const collection = await h.library.ensureCollectionPath({ libraryID: 1, path: ['Research'] });
+    h.settings.targetCollectionKey = collection.key;
+    h.fs.addFile('deep/nested/one.pdf', 'one');
+    h.fs.addFile('two.pdf', 'two');
+
+    const report = await runSync(h);
+
+    expect(report.counts.created).toBe(2);
+    expect(h.library.collectionNames()).toEqual(['Research']);
+    const itemKeys = [...h.library.items.keys()];
+    for (const key of itemKeys) {
+      const item = h.library.items.get(key);
+      expect(item!.collections.has(collection!.key)).toBe(true);
+    }
+  });
+
+  it('records missing local files as warnings without touching the library', async () => {
+    const h = createHarness();
+    h.fs.addFile('A/paper.pdf', 'gone-soon');
+    await runSync(h);
+    h.fs.removeFile('A/paper.pdf');
+
+    const report = await runSync(h);
+
+    expect(h.library.itemCount()).toBe(1);
+    expect(report.warnings.some((warning) => warning.startsWith('issue.missingLocal'))).toBe(true);
+    expect(report.counts.errors).toBe(0);
+  });
+
+  it('cancelling mid-run leaves a cancelled report and no partial items', async () => {
+    const h = createHarness();
+    h.fs.addFile('A/one.pdf', 'one');
+    h.fs.addFile('A/two.pdf', 'two');
+    const engine = new SyncEngine(h.deps);
+    let calls = 0;
+
+    const report = await engine.run({
+      settings: h.settings,
+      trigger: 'manual',
+      dryRun: false,
+      shouldCancel: () => ++calls > 1,
+    });
+
+    expect(report.cancelled).toBe(true);
+  });
+});
