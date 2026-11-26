@@ -141,6 +141,7 @@ class Dashboard {
     this.bindCheckbox('fs-check-recursive', 'recursive');
     this.bindCheckbox('fs-check-fetch', 'fetchMetadata');
     this.bindCheckbox('fs-check-verify', 'verifyLibraryItems');
+    this.bindCheckbox('fs-check-removeempty', 'removeEmptyCollections');
     this.bindCheckbox('fs-check-dryrun', 'dryRun');
     this.bindCheckbox('fs-check-autosync', 'autoSyncEnabled');
     this.bindCheckbox('fs-check-autostartup', 'autoSyncOnStartup');
@@ -305,6 +306,7 @@ class Dashboard {
     this.setChecked('fs-check-recursive', view.settings.recursive);
     this.setChecked('fs-check-fetch', view.settings.fetchMetadata);
     this.setChecked('fs-check-verify', view.settings.verifyLibraryItems);
+    this.setChecked('fs-check-removeempty', view.settings.removeEmptyCollections);
     this.setChecked('fs-check-dryrun', view.settings.dryRun);
     this.setChecked('fs-check-autosync', view.settings.autoSyncEnabled);
     this.setChecked('fs-check-autostartup', view.settings.autoSyncOnStartup);

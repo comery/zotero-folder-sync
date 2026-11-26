@@ -1,5 +1,5 @@
 /** Ledger / persisted state helpers (pure functions). */
-import type { LedgerEntry, RunReport, SyncState } from './types';
+import type { CollectionInfo, KnownCollection, LedgerEntry, RunReport, SyncState } from './types';
 import { STATE_SCHEMA_VERSION } from './types';
 
 export const MAX_HISTORY = 20;
@@ -10,6 +10,7 @@ export function createEmptyState(rootDir = '', libraryID = 0): SyncState {
     rootDir,
     libraryID,
     entries: {},
+    knownCollections: {},
     pendingConflicts: [],
     lastReport: null,
     history: [],
@@ -75,6 +76,22 @@ export function sanitizeState(raw: unknown): SyncState {
       }
     }
   }
+  if (isObject(raw.knownCollections)) {
+    for (const [key, value] of Object.entries(raw.knownCollections)) {
+      if (!isObject(value) || !key) continue;
+      const path = Array.isArray(value.path)
+        ? value.path.filter((v): v is string => typeof v === 'string')
+        : [];
+      const known: KnownCollection = {
+        key,
+        path,
+        parentKey: typeof value.parentKey === 'string' ? value.parentKey : null,
+        firstSeenAt: asNumber(value.firstSeenAt),
+        lastSeenAt: asNumber(value.lastSeenAt),
+      };
+      state.knownCollections[key] = known;
+    }
+  }
   if (Array.isArray(raw.pendingConflicts)) {
     state.pendingConflicts = raw.pendingConflicts.filter(
       (c): c is SyncState['pendingConflicts'][number] =>
@@ -90,6 +107,42 @@ export function sanitizeState(raw: unknown): SyncState {
       .slice(-MAX_HISTORY);
   }
   return state;
+}
+
+/** Remember a collection created or used by the folder mapping. */
+export function recordKnownCollection(
+  state: SyncState,
+  collection: CollectionInfo,
+  now: number,
+): void {
+  if (!collection.key) return;
+  const previous = state.knownCollections[collection.key];
+  state.knownCollections[collection.key] = {
+    key: collection.key,
+    path: collection.path.filter(Boolean),
+    parentKey: collection.parentKey ?? null,
+    firstSeenAt: previous?.firstSeenAt ?? now,
+    lastSeenAt: now,
+  };
+}
+
+export function forgetKnownCollection(state: SyncState, key: string): void {
+  delete state.knownCollections[key];
+}
+
+/** Seed ownership information from ledger entries (migration / recovery path). */
+export function seedKnownCollectionsFromEntries(state: SyncState): void {
+  for (const entry of Object.values(state.entries)) {
+    if (!entry.collectionKey || !entry.collectionPath || entry.collectionPath.length === 0) continue;
+    if (state.knownCollections[entry.collectionKey]) continue;
+    state.knownCollections[entry.collectionKey] = {
+      key: entry.collectionKey,
+      path: [...entry.collectionPath],
+      parentKey: null,
+      firstSeenAt: entry.syncedAt || 0,
+      lastSeenAt: entry.lastSeenAt || 0,
+    };
+  }
 }
 
 /**
@@ -110,11 +163,15 @@ export function prepareStateForRun(
   }
   if (resetReason) {
     state.entries = {};
+    state.knownCollections = {};
     state.pendingConflicts = [];
     state.lastReport = null;
   }
   state.rootDir = rootDir;
   state.libraryID = libraryID;
+  // Migrate ledgers written before `knownCollections` existed: any collection
+  // referenced by a synced file is considered managed by the plugin.
+  seedKnownCollectionsFromEntries(state);
   return { state, resetReason };
 }
 

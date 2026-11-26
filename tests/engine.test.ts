@@ -301,6 +301,112 @@ describe('sync engine end-to-end', () => {
     expect(h.state.state.entries['b.zip']).toBeUndefined();
   });
 
+  it('removes emptied collections after sync when the option is enabled', async () => {
+    const h = createHarness({ removeEmptyCollections: true, rootCollectionName: 'Imported' });
+    h.fs.addFile('A/paper.pdf', 'paper-a');
+    await runSync(h);
+    expect(h.library.collectionNames()).toContain('A');
+
+    h.fs.moveFile('A/paper.pdf', 'B/paper.pdf');
+    const report = await runSync(h);
+
+    expect(report.counts.moved).toBe(1);
+    expect(report.counts.removedCollections).toBe(1);
+    expect(h.library.collectionNames()).toEqual(['B', 'Imported']);
+    expect(report.actions.some((action) => action.kind === 'removeCollection' && action.status === 'done')).toBe(true);
+  });
+
+  it('keeps emptied collections when the cleanup option is disabled', async () => {
+    const h = createHarness({ rootCollectionName: 'Imported' });
+    h.fs.addFile('A/paper.pdf', 'paper-a');
+    await runSync(h);
+    h.fs.moveFile('A/paper.pdf', 'B/paper.pdf');
+
+    const report = await runSync(h);
+
+    expect(report.counts.removedCollections).toBe(0);
+    expect(h.library.collectionNames()).toEqual(['A', 'B', 'Imported']);
+  });
+
+  it('never removes the top-level collection or collections that still contain items', async () => {
+    const h = createHarness({ removeEmptyCollections: true, rootCollectionName: 'Imported' });
+    h.fs.addFile('A/paper.pdf', 'paper-a');
+    await runSync(h);
+    const collectionA = [...h.library.collections.values()].find(
+      (collection) => collection.name === 'A',
+    )!;
+    // Add an item that is not managed by the plugin to collection A.
+    h.fs.addFile('manual.pdf', 'manual');
+    const attachment = await h.library.importFile({
+      absPath: '/library/manual.pdf',
+      libraryID: 1,
+      mode: 'copy',
+    });
+    await h.library.createItemFromAttachment({
+      attachmentKey: attachment.key,
+      libraryID: 1,
+      collectionKey: collectionA.key,
+      fallbackTitle: 'Manual item',
+      metadata: null,
+      relPath: 'manual.pdf',
+    });
+    h.fs.removeFile('manual.pdf');
+
+    h.fs.moveFile('A/paper.pdf', 'B/paper.pdf');
+    const report = await runSync(h);
+
+    expect(report.counts.removedCollections).toBe(0);
+    const names = h.library.collectionNames();
+    expect(names).toContain('A'); // contains a user item
+    expect(names).toContain('Imported'); // top-level container
+  });
+
+  it('previews empty-collection cleanup without deleting anything', async () => {
+    const h = createHarness({ removeEmptyCollections: true, rootCollectionName: 'Imported' });
+    h.fs.addFile('A/paper.pdf', 'paper-a');
+    await runSync(h);
+    h.fs.moveFile('A/paper.pdf', 'B/paper.pdf');
+
+    const engine = new SyncEngine(h.deps);
+    const report = await engine.run({
+      settings: h.settings,
+      trigger: 'manual',
+      dryRun: true,
+    });
+
+    expect(report.counts.removedCollections).toBe(1);
+    expect(report.actions.some((action) => action.kind === 'removeCollection' && action.status === 'info')).toBe(true);
+    expect(h.library.collectionNames()).toContain('A');
+  });
+
+  it('removes now-empty parent collections bottom-up when mapping onto the library root', async () => {
+    const h = createHarness({ removeEmptyCollections: true, rootCollectionName: './' });
+    h.fs.addFile('Books/Physics/paper.pdf', 'paper');
+    await runSync(h);
+    expect(h.library.collectionNames()).toEqual(['Books', 'Physics']);
+
+    h.fs.moveFile('Books/Physics/paper.pdf', 'paper.pdf');
+    const report = await runSync(h);
+
+    expect(report.counts.moved).toBe(1);
+    expect(report.counts.removedCollections).toBe(2);
+    expect(h.library.collectionNames()).toEqual([]);
+  });
+
+  it('never removes the single target collection when it becomes empty', async () => {
+    const h = createHarness({ removeEmptyCollections: true, targetMode: 'single' });
+    const collection = await h.library.ensureCollectionPath({ libraryID: 1, path: ['Research'] });
+    h.settings.targetCollectionKey = collection.key;
+    h.fs.addFile('paper.pdf', 'paper');
+    await runSync(h);
+    h.fs.removeFile('paper.pdf');
+
+    const report = await runSync(h);
+
+    expect(report.counts.removedCollections).toBe(0);
+    expect(h.library.collectionNames()).toEqual(['Research']);
+  });
+
   it('syncs all files into a single configured collection', async () => {
     const h = createHarness({ targetMode: 'single' });
     const collection = await h.library.ensureCollectionPath({ libraryID: 1, path: ['Research'] });

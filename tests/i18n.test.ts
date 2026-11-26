@@ -18,6 +18,7 @@ const DYNAMIC_KEYS = [
     'recreate',
     'touch',
     'conflict',
+    'removeCollection',
     'ensureCollection',
   ].map((value) => `action.kind.${value}`),
   ...[
@@ -41,6 +42,7 @@ const DYNAMIC_KEYS = [
     'versionsAdded',
     'replaced',
     'recreated',
+    'removedCollections',
     'skippedDuplicates',
     'skippedIgnored',
     'upToDate',

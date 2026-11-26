@@ -81,6 +81,10 @@ sequenceDiagram
             E->>L: importFile/createItemFromAttachment/…
             E->>E: 更新账本（每 25 条落盘一次）
         end
+        opt removeEmptyCollections = true
+            E->>L: listCollections() + countCollectionItems()
+            E->>L: deleteCollection()（仅空叶子分类，自深向浅）
+        end
     end
     E-->>P: RunReport
 ```
@@ -124,6 +128,9 @@ sequenceDiagram
   "schemaVersion": 1,
   "rootDir": "/path/to/pdfs",
   "libraryID": 1,
+  "knownCollections": {
+    "ABCD1234": { "key": "ABCD1234", "path": ["Imported", "Books"], "parentKey": "TOP00001", "firstSeenAt": 0, "lastSeenAt": 0 }
+  },
   "entries": {
     "Books/Physics/a.pdf": {
       "relPath": "Books/Physics/a.pdf",
@@ -176,6 +183,15 @@ sequenceDiagram
 | `item_file_mismatch` | 同一 DOI/标题已有条目，且其附件内容与本地文件不同 | `attachSecond`（作为额外附件）/ `createNew`（另建条目）/ `skip` |
 | `possible_duplicate` | 同一分类下多个新文件解析出相同标题 | 仅警告，不阻塞 |
 
+### 空分类清理
+
+`removeEmptyCollections` 开启时，执行阶段结束后运行 `cleanupEmptyCollections()`：
+
+- 候选 = `state.knownCollections`（本插件建立/使用过的分类）∩ 当前文库仍存在 ∩ 路径不在本次扫描的目标集合中 ∩ 非顶级/目标分类 ∩ 无子分类。
+- 再通过 `LibraryPort.countCollectionItems()` 确认分类内没有直接条目（含回收站条目），才调用 `deleteCollection()`。
+- 删除一个叶子后父分类可能变为空，循环自深向浅处理；`deleteItems: false`，只删分类不删条目。
+- 预览模式用当前数量减去本次计划移出的条目数来预测，不写入文库。
+
 - `conflictPolicy=ask`：`item_file_mismatch` 不在执行阶段自动处理，写入 `pendingConflicts`，控制面板逐条选择后调用 `engine.resolve()`。
 - `conflictPolicy=auto`：按 `onDuplicate` 直接处理。
 - 冲突 ID 为 `"<type>:<url-encoded relPath>"`，跨运行稳定；同一冲突重复检测时保留原始 `createdAt`。
@@ -224,6 +240,6 @@ sequenceDiagram
 
 ## 测试策略
 
-- 51 个 vitest 用例覆盖纯逻辑；`tests/fakes.ts` 模拟 Zotero 的条目/附件/分类与 DOI 查询。
+- 58 个 vitest 用例覆盖纯逻辑；`tests/fakes.ts` 模拟 Zotero 的条目/附件/分类与 DOI 查询。
 - 构建阶段额外校验：manifest 必需字段（含 `update_url`）、XHTML 可解析、bundle 为 classic script 且无 ESM 语法、xpi 根目录包含 `bootstrap.js`/`manifest.json`。
 - 真实 Zotero 冒烟测试：临时 profile + 临时数据目录，验证插件加载、菜单注入、自动同步、元数据识别、冲突检测、控制面板初始化（见 README）。

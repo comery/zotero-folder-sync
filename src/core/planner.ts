@@ -175,6 +175,7 @@ export async function buildPlan(input: PlannerInput): Promise<SyncPlan> {
   const autoResolved: AutoResolvedConflict[] = [];
   const conflicts: PendingConflict[] = [];
   const collectionsToEnsure = new Map<string, string[]>();
+  const activeCollectionPaths = new Map<string, string[]>();
 
   const pushIssue = (issue: Issue): void => {
     if (issues.length < MAX_ISSUES) issues.push(issue);
@@ -287,6 +288,10 @@ export async function buildPlan(input: PlannerInput): Promise<SyncPlan> {
     if (!hash) continue;
     const parsed = parsedByPath.get(file.relPath) ?? parseFilename(file.name);
     const targetPath = targetCollectionPathFor(settings, file, index);
+    const activePathKey = collectionPathKey(targetPath);
+    if (!activeCollectionPaths.has(activePathKey)) {
+      activeCollectionPaths.set(activePathKey, targetPath);
+    }
     const entry = state.entries[file.relPath];
 
     const preSkip = preSkipped.get(file.relPath);
@@ -615,6 +620,7 @@ export async function buildPlan(input: PlannerInput): Promise<SyncPlan> {
     dryRun: settings.dryRun,
     actions,
     collectionsToEnsure: [...collectionsToEnsure.values()],
+    activeCollectionPaths: [...activeCollectionPaths.values()],
     conflicts,
     autoResolved,
     warnings: issues,

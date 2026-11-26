@@ -23,6 +23,7 @@ export const DEFAULTS: Settings = {
   autoSyncIntervalMinutes: 60,
   autoSyncOnStartup: true,
   verifyLibraryItems: true,
+  removeEmptyCollections: false,
 };
 
 function get<T>(key: string, fallback: T): T {
@@ -83,6 +84,7 @@ export function readSettings(): Settings {
     autoSyncIntervalMinutes: Number(get('autoSyncIntervalMinutes', DEFAULTS.autoSyncIntervalMinutes)) || 60,
     autoSyncOnStartup: !!get('autoSyncOnStartup', DEFAULTS.autoSyncOnStartup),
     verifyLibraryItems: !!get('verifyLibraryItems', DEFAULTS.verifyLibraryItems),
+    removeEmptyCollections: !!get('removeEmptyCollections', DEFAULTS.removeEmptyCollections),
   };
 }
 
@@ -119,6 +121,7 @@ export async function saveSettings(patch: Partial<Settings>): Promise<Settings> 
       'autoSyncIntervalMinutes',
       'autoSyncOnStartup',
       'verifyLibraryItems',
+      'removeEmptyCollections',
     ] as const
   ).forEach((key) => {
     if (patch[key] !== undefined) set(key, next[key]);

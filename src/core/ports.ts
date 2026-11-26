@@ -106,6 +106,13 @@ export interface LibraryPort {
   relinkAttachment(attachmentKey: string, absPath: string): Promise<void>;
   /** Collection path label for a key, if it still exists. */
   getCollection(key: string): Promise<CollectionInfo | null>;
+  /**
+   * Number of direct items in a collection (trashed items included), or -1 if
+   * the collection no longer exists.
+   */
+  countCollectionItems(collectionKey: string): Promise<number>;
+  /** Permanently delete a collection. Callers must ensure it is empty. */
+  deleteCollection(collectionKey: string): Promise<void>;
 }
 
 export interface RecognizeInput {

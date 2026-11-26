@@ -53,6 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSyncIntervalMinutes: 60,
   autoSyncOnStartup: true,
   verifyLibraryItems: true,
+  removeEmptyCollections: false,
 };
 
 export class FakeFs {
@@ -270,6 +271,27 @@ export class FakeLibrary implements LibraryPort {
 
   async getCollection(key: string): Promise<CollectionInfo | null> {
     return this.collections.get(key) ?? null;
+  }
+
+  async countCollectionItems(collectionKey: string): Promise<number> {
+    if (!this.collections.has(collectionKey)) return -1;
+    let count = 0;
+    for (const item of this.items.values()) {
+      if (item.collections.has(collectionKey)) count++;
+    }
+    return count;
+  }
+
+  async deleteCollection(collectionKey: string): Promise<void> {
+    if (!this.collections.has(collectionKey)) return;
+    if ((await this.countCollectionItems(collectionKey)) > 0) {
+      throw new Error('collection is not empty');
+    }
+    const hasChild = [...this.collections.values()].some(
+      (collection) => collection.parentKey === collectionKey,
+    );
+    if (hasChild) throw new Error('collection has child collections');
+    this.collections.delete(collectionKey);
   }
 
   async importFile(input: ImportFileInput): Promise<AttachmentInfo> {

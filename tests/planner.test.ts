@@ -205,6 +205,19 @@ describe('ledger helpers', () => {
     expect(findEntryByHash(index, 'nope')).toBeNull();
   });
 
+  it('seeds managed collections from existing ledger entries', () => {
+    const state = createEmptyState('/library', 1);
+    state.entries['A/paper.pdf'] = entry({
+      relPath: 'A/paper.pdf',
+      hash: 'abc',
+      collectionKey: 'COL00042',
+      collectionPath: ['Imported', 'A'],
+    });
+    prepareStateForRun(state, '/library', 1);
+    expect(state.knownCollections.COL00042).toBeDefined();
+    expect(state.knownCollections.COL00042.path).toEqual(['Imported', 'A']);
+  });
+
   it('caps report history', () => {
     const state = createEmptyState('/library', 1);
     for (let i = 0; i < 30; i++) {
@@ -231,6 +244,7 @@ describe('ledger helpers', () => {
           skippedIgnored: 0,
           recreated: 0,
           conflicts: 0,
+          removedCollections: 0,
           errors: 0,
         },
         actions: [],

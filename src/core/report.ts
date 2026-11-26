@@ -65,6 +65,7 @@ export function countLabelKeys(): { key: keyof RunCounts; label: string }[] {
     { key: 'versionsAdded', label: 'counts.versionsAdded' },
     { key: 'replaced', label: 'counts.replaced' },
     { key: 'recreated', label: 'counts.recreated' },
+    { key: 'removedCollections', label: 'counts.removedCollections' },
     { key: 'skippedDuplicates', label: 'counts.skippedDuplicates' },
     { key: 'skippedIgnored', label: 'counts.skippedIgnored' },
     { key: 'upToDate', label: 'counts.upToDate' },

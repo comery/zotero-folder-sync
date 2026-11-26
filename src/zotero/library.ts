@@ -102,6 +102,38 @@ export class ZoteroLibrary implements LibraryPort {
     return collection ? { ...collection, path: [...collection.path] } : null;
   }
 
+  async countCollectionItems(collectionKey: string): Promise<number> {
+    const collection = Zotero.Collections.getByLibraryAndKey(this.libraryID, collectionKey);
+    if (!collection) return -1;
+    try {
+      // Direct members only; descendant items live in their own collections.
+      return collection.getChildItems(true, true).length;
+    } catch (error) {
+      Zotero.logError(`Folder Sync: could not count collection items: ${error}`);
+      return -1;
+    }
+  }
+
+  async deleteCollection(collectionKey: string): Promise<void> {
+    const collection = Zotero.Collections.getByLibraryAndKey(this.libraryID, collectionKey);
+    if (!collection) return;
+    // deleteItems:false — callers only delete collections that contain no items.
+    await collection.eraseTx({ deleteItems: false });
+    this.removeCachedCollection(collectionKey);
+  }
+
+  private removeCachedCollection(key: string): void {
+    const cached = this.byKey.get(key);
+    if (!cached) return;
+    this.byKey.delete(key);
+    if (this.collections) {
+      this.collections = this.collections.filter((collection) => collection.key !== key);
+    }
+    for (const [lookup, collection] of this.byParentAndName) {
+      if (collection.key === key) this.byParentAndName.delete(lookup);
+    }
+  }
+
   async ensureCollectionPath(input: EnsureCollectionInput): Promise<CollectionInfo> {
     this.refreshCollections();
     let parent: CollectionInfo | null = null;

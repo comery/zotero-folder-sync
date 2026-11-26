@@ -8,8 +8,22 @@ import { mergePendingConflicts, isAllowedAction } from './conflicts';
 import { findDuplicate, type DuplicateMatch } from './duplicate';
 import { CancelledError, PlanError } from './errors';
 import { yearFromDate } from './filename';
-import { createEmptyState, prepareStateForRun, recordHistory } from './ledger';
-import { basenameOf, collectionPathKey, dirnameOf, extnameOf, normalizeRelPath } from './paths';
+import {
+  createEmptyState,
+  forgetKnownCollection,
+  prepareStateForRun,
+  recordHistory,
+  recordKnownCollection,
+} from './ledger';
+import {
+  basenameOf,
+  buildMirrorPath,
+  collectionPathKey,
+  dirnameOf,
+  extnameOf,
+  isLibraryRootCollection,
+  normalizeRelPath,
+} from './paths';
 import { buildPlan } from './planner';
 import { actionKindLabelKey, createReport, finalizeReport, issueToMessage } from './report';
 import type { ConflictRunOptions, EngineDeps, RunOptions } from './ports';
@@ -126,24 +140,25 @@ export class SyncEngine {
         throw new CancelledError();
       }
 
+      ctx = {
+        deps,
+        settings,
+        libraryID: settings.libraryID,
+        state,
+        report,
+        collectionKeys: new Map(),
+        shouldCancel,
+        cancelled: false,
+        reportedActions: 0,
+      };
       if (options.dryRun) {
         this.projectPlan(report, plan);
       } else {
-        ctx = {
-          deps,
-          settings,
-          libraryID: settings.libraryID,
-          state,
-          report,
-          collectionKeys: new Map(),
-          shouldCancel,
-          cancelled: false,
-          reportedActions: 0,
-        };
         await this.ensureCollectionsForActions(ctx, plan.actions);
         await this.applyActions(ctx, plan.actions, options.onProgress);
-        cancelled = ctx.cancelled;
       }
+      await this.cleanupEmptyCollections(ctx, plan, options.dryRun);
+      cancelled = ctx.cancelled;
     } catch (error) {
       cancelled = this.recordFatalError(report, error, cancelled);
     }
@@ -372,6 +387,148 @@ export class SyncEngine {
     report.counts.conflicts = plan.conflicts.length;
   }
 
+  /**
+   * Optional post-sync cleanup: remove collections we manage that no longer map
+   * to a folder with syncable files and are empty (no direct items, no child
+   * collections). Runs bottom-up so parent folders can be cleaned after their
+   * last child was removed. Deleting a collection never deletes items.
+   */
+  private async cleanupEmptyCollections(
+    ctx: RunContext,
+    plan: SyncPlan,
+    dryRun: boolean,
+  ): Promise<void> {
+    const settings = ctx.settings;
+    if (!settings.removeEmptyCollections) return;
+
+    let collections;
+    try {
+      collections = await ctx.deps.library.listCollections(ctx.libraryID);
+    } catch (error) {
+      ctx.report.warnings.push(
+        ctx.deps.t('warning.cleanupFailed', { error: String((error as Error)?.message || error) }),
+      );
+      return;
+    }
+    const byKey = new Map(collections.map((collection) => [collection.key, collection]));
+
+    // Forget collections that disappeared outside the plugin.
+    for (const key of Object.keys(ctx.state.knownCollections)) {
+      if (!byKey.has(key)) forgetKnownCollection(ctx.state, key);
+    }
+
+    const active = new Set(plan.activeCollectionPaths.map((path) => collectionPathKey(path)));
+    const excludedKeys = new Set<string>();
+    const excludedPathKeys = new Set<string>();
+    if (settings.targetMode === 'single') {
+      if (settings.targetCollectionKey) excludedKeys.add(settings.targetCollectionKey);
+      const target = collections.find((collection) => collection.key === settings.targetCollectionKey);
+      if (target) excludedPathKeys.add(collectionPathKey(target.path));
+    } else if (!isLibraryRootCollection(settings.rootCollectionName)) {
+      // Keep the configured top-level container even when it is temporarily empty.
+      excludedPathKeys.add(
+        collectionPathKey(buildMirrorPath(settings.rootCollectionName, [])),
+      );
+    }
+
+    const childCounts = new Map<string, number>();
+    for (const collection of collections) {
+      if (!collection.parentKey) continue;
+      childCounts.set(collection.parentKey, (childCounts.get(collection.parentKey) ?? 0) + 1);
+    }
+
+    // In a dry run the planned moves have not been applied yet, so subtract the
+    // items that this run would move out of each collection to predict cleanup.
+    const plannedOutgoing = new Map<string, number>();
+    if (dryRun) {
+      for (const action of plan.actions) {
+        if (action.kind !== 'move' || !action.fromCollectionKey) continue;
+        plannedOutgoing.set(
+          action.fromCollectionKey,
+          (plannedOutgoing.get(action.fromCollectionKey) ?? 0) + 1,
+        );
+      }
+    }
+
+    const removedKeys = new Set<string>();
+    let changed = true;
+    while (changed) {
+      if (ctx.shouldCancel()) {
+        ctx.cancelled = true;
+        return;
+      }
+      changed = false;
+      const candidates = Object.values(ctx.state.knownCollections)
+        .filter((known) => known.path.length > 0 && byKey.has(known.key))
+        .filter((known) => !removedKeys.has(known.key))
+        .filter((known) => !excludedKeys.has(known.key))
+        .filter((known) => !excludedPathKeys.has(collectionPathKey(known.path)))
+        .filter((known) => !active.has(collectionPathKey(known.path)))
+        .filter((known) => (childCounts.get(known.key) ?? 0) === 0)
+        .sort((a, b) => b.path.length - a.path.length);
+
+      for (const known of candidates) {
+        if (ctx.shouldCancel()) {
+          ctx.cancelled = true;
+          return;
+        }
+        const pathLabel = known.path.join(' / ');
+        let itemCount: number;
+        try {
+          itemCount = await ctx.deps.library.countCollectionItems(known.key);
+        } catch (error) {
+          ctx.report.errors.push(
+            ctx.deps.t('error.removeCollection', {
+              path: pathLabel,
+              error: String((error as Error)?.message || error),
+            }),
+          );
+          continue;
+        }
+        if (itemCount < 0) {
+          forgetKnownCollection(ctx.state, known.key);
+          changed = true;
+          continue;
+        }
+        const effectiveCount = dryRun
+          ? itemCount - (plannedOutgoing.get(known.key) ?? 0)
+          : itemCount;
+        if (effectiveCount > 0) continue;
+
+        if (!dryRun) {
+          try {
+            await ctx.deps.library.deleteCollection(known.key);
+          } catch (error) {
+            ctx.report.errors.push(
+              ctx.deps.t('error.removeCollection', {
+                path: pathLabel,
+                error: String((error as Error)?.message || error),
+              }),
+            );
+            continue;
+          }
+          forgetKnownCollection(ctx.state, known.key);
+          byKey.delete(known.key);
+        }
+        removedKeys.add(known.key);
+        const parentKey = known.parentKey;
+        if (parentKey) {
+          childCounts.set(parentKey, Math.max(0, (childCounts.get(parentKey) ?? 1) - 1));
+        }
+        ctx.report.counts.removedCollections++;
+        this.pushResult(ctx, {
+          kind: 'removeCollection',
+          status: dryRun ? 'info' : 'done',
+          collectionPath: known.path,
+          detail: dryRun
+            ? ctx.deps.t('report.planned')
+            : ctx.deps.t('action.detail.collectionRemoved'),
+        });
+        changed = true;
+      }
+    }
+  }
+
   /** Dry-run: project what the plan would do without touching the library. */
   private projectPlan(report: RunReport, plan: SyncPlan): void {
     const t = this.deps.t;
@@ -429,6 +586,9 @@ export class SyncEngine {
       case 'touch':
         counts.upToDate++;
         break;
+      case 'removeCollection':
+        counts.removedCollections++;
+        break;
       case 'conflict':
         break;
     }
@@ -463,6 +623,16 @@ export class SyncEngine {
           path,
         });
         ctx.collectionKeys.set(key, collection.key);
+        // Remember the collection and all of its ancestors, so cleanup can also
+        // remove parent collections that become empty later.
+        let ancestor: typeof collection | null = collection;
+        const seenAncestors = new Set<string>();
+        while (ancestor && !seenAncestors.has(ancestor.key)) {
+          seenAncestors.add(ancestor.key);
+          recordKnownCollection(ctx.state, ancestor, ctx.deps.clock.now());
+          if (!ancestor.parentKey) break;
+          ancestor = await ctx.deps.library.getCollection(ancestor.parentKey);
+        }
       } catch (error) {
         ctx.report.errors.push(
           ctx.deps.t('error.ensureCollection', {

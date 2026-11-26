@@ -48,6 +48,12 @@ export interface Settings {
   autoSyncOnStartup: boolean;
   /** Check that ledger items still exist in Zotero before treating files as up to date. */
   verifyLibraryItems: boolean;
+  /**
+   * After a sync, remove managed collections that no longer correspond to a
+   * folder containing syncable files and contain no items/child collections.
+   * The top-level (or single target) collection is never removed.
+   */
+  removeEmptyCollections: boolean;
 }
 
 /** A file discovered by the scanner. */
@@ -152,7 +158,8 @@ export type ActionKind =
   | 'skipIgnored'
   | 'recreate'
   | 'touch'
-  | 'conflict';
+  | 'conflict'
+  | 'removeCollection';
 
 export interface PlannedAction {
   kind: ActionKind;
@@ -190,6 +197,8 @@ export interface SyncPlan {
   actions: PlannedAction[];
   /** Collection paths that must exist before applying the plan. */
   collectionsToEnsure: string[][];
+  /** Collection paths that currently contain at least one syncable local file. */
+  activeCollectionPaths: string[][];
   /** Unresolved conflicts that need a decision before their files can be synced. */
   conflicts: PendingConflict[];
   /** Conflicts detected and decided by policy without user interaction. */
@@ -233,11 +242,22 @@ export interface LedgerEntry {
   lastError?: string;
 }
 
+/** A Zotero collection this plugin has created or used for the folder mapping. */
+export interface KnownCollection {
+  key: string;
+  path: string[];
+  parentKey: string | null;
+  firstSeenAt: number;
+  lastSeenAt: number;
+}
+
 export interface SyncState {
   schemaVersion: number;
   rootDir: string;
   libraryID: number;
   entries: Record<string, LedgerEntry>;
+  /** Collections managed by this plugin (used for optional empty-collection cleanup). */
+  knownCollections: Record<string, KnownCollection>;
   pendingConflicts: PendingConflict[];
   lastReport: RunReport | null;
   history: RunSummary[];
@@ -283,6 +303,7 @@ export interface RunCounts {
   skippedIgnored: number;
   recreated: number;
   conflicts: number;
+  removedCollections: number;
   errors: number;
 }
 
@@ -299,6 +320,7 @@ export function emptyCounts(): RunCounts {
     skippedIgnored: 0,
     recreated: 0,
     conflicts: 0,
+    removedCollections: 0,
     errors: 0,
   };
 }

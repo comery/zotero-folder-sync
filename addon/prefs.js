@@ -19,4 +19,5 @@ pref("extensions.zotero.folderSync.autoSyncEnabled", false);
 pref("extensions.zotero.folderSync.autoSyncIntervalMinutes", 60);
 pref("extensions.zotero.folderSync.autoSyncOnStartup", true);
 pref("extensions.zotero.folderSync.verifyLibraryItems", true);
+pref("extensions.zotero.folderSync.removeEmptyCollections", false);
 pref("extensions.zotero.folderSync.debugOpenPane", false);
